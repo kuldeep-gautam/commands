@@ -1,4 +1,4 @@
-CREAT APP 
+ CREAT APP 
    - npx create-expo-app MyApp
    - npx create-expo-app MyApp --template expo-template-blank
    - npx create-expo-app MyApp --template blank@54

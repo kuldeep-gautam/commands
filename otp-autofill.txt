@@ -1,0 +1,588 @@
+import { TextInput, View } from "react-native";
+
+const OTPinput = ({ codes, refs, errorMessages, onChangeCode }) => {
+  return (
+    <View
+      className="flex-row justify-center items-center mt-3"
+      style={{ flexWrap: "nowrap" }}
+    >
+      {codes.map((code, index) => (
+        <TextInput
+          key={index}
+          keyboardType="numeric"
+          className={`text-[16px] h-12 w-12 rounded-lg bg-[#f2f2f2] m-1 px-2 py-1 text-center border ${
+            errorMessages
+              ? "border-[1px] border-[#ef4444] text-[#ef4444]"
+              : "border-[1px] border-[#e0e0e0] text-black"
+          }`}
+          inputMode="numeric"
+          textContentType="oneTimeCode"
+          autoComplete="sms-otp"
+          importantForAutofill="yes"
+          onChangeText={(text) => onChangeCode(text, index)}
+          value={code}
+          maxLength={index === 0 ? 6 : 1}
+          ref={(el) => (refs.current[index] = el)}
+          onKeyPress={({ nativeEvent: { key } }) => {
+            if (key === "Backspace") {
+              if (codes[index] !== "") {
+                onChangeCode("", index);
+              } else if (index > 0) {
+                const prevEl = refs.current[index - 1];
+                if (prevEl) {
+                  onChangeCode("", index - 1);
+                  prevEl.focus();
+                }
+              }
+            }
+          }}
+        />
+      ))}
+    </View>
+  );
+};
+
+export default OTPinput;
+
+
+// import { useNavigation, useRoute } from "@react-navigation/native";
+// import React, { useEffect, useRef, useState } from "react";
+// import {
+//   ActivityIndicator,
+//   Keyboard,
+//   KeyboardAvoidingView,
+//   Platform,
+//   ScrollView,
+//   Text,
+//   TouchableOpacity,
+//   TouchableWithoutFeedback,
+//   View,
+// } from "react-native";
+// import { SafeAreaView } from "react-native-safe-area-context";
+// import { loginUser } from "../../../redux/Thunks/authThunks";
+// import { useDispatch } from "react-redux";
+// import { login_api, otp_verify_api } from "../../util/ApiCalles/AuthApi";
+// import { useToast } from "react-native-toast-notifications";
+// import { ResponseHandler } from "../../util/ResponseHandler";
+// import AsyncStorage from "@react-native-async-storage/async-storage";
+// import OTPinput from "../../Components/otp/CustomOtp";
+
+// const OTP_RESEND_INTERVAL = 60; // seconds
+
+// function OtpVerification() {
+//   const route = useRoute();
+//   const toast = useToast();
+//   const navigation = useNavigation();
+//   const dispatch = useDispatch();
+
+//   const { phone, token, name, profilePicture, fcmToken, authType } = route.params;
+
+//   const [otp, setOtp] = useState("");
+//   const [otpError, setOtpError] = useState("");
+//   const [otpSentSms, setOtpSentSms] = useState("OTP sent successfully");
+
+//   const [loading, setLoading] = useState(false);
+//   const [isResendLoading, setIsResendLoading] = useState(false);
+
+//   const [isResendDisabled, setIsResendDisabled] = useState(true);
+//   const [remainingTime, setRemainingTime] = useState(0);
+
+//   const refs = Array(6).fill().map(() => useRef(null));
+//   const [codes, setCodes] = useState(Array(6).fill(""));
+
+//   // const handleOtpChange = (text, index) => {
+//   //   let newCodes = [...codes];
+
+//   //   if (text === "") {
+//   //     newCodes[index] = "";
+//   //     setCodes(newCodes);
+//   //     setOtp(newCodes.join(""));
+//   //     if (index > 0 && codes[index] === "") refs[index - 1]?.current?.focus();
+//   //     return;
+//   //   }
+
+//   //   const digits = text.replace(/[^0-9]/g, "").split("");
+//   //   for (let i = 0; i < digits.length; i++) {
+//   //     const pos = index + i;
+//   //     if (pos < 6) newCodes[pos] = digits[i];
+//   //   }
+
+//   //   setCodes(newCodes);
+//   //   const newOtp = newCodes.join("");
+//   //   setOtp(newOtp);
+//   //   setOtpError("");
+
+//   //   const nextIndex = index + digits.length;
+//   //   if (nextIndex < refs.length) refs[nextIndex]?.current?.focus();
+//   //   else refs[refs.length - 1]?.current?.blur();
+//   // };
+// const handleOtpChange = (text, index) => {
+//   // When coming from hidden input, text is the full OTP string, index is always 0
+//   if (index === 0 && text.length > 1) {
+//     const digits = text.replace(/[^0-9]/g, "").slice(0, 6).split("");
+//     const newCodes = Array(6).fill("").map((_, i) => digits[i] || "");
+//     setCodes(newCodes);
+//     setOtp(newCodes.join(""));
+//     setOtpError("");
+//     return;
+//   }
+
+//   // Single digit entry (manual typing fallback)
+//   let newCodes = [...codes];
+//   if (text === "") {
+//     newCodes[index] = "";
+//   } else {
+//     const digits = text.replace(/[^0-9]/g, "").split("");
+//     for (let i = 0; i < digits.length; i++) {
+//       const pos = index + i;
+//       if (pos < 6) newCodes[pos] = digits[i];
+//     }
+//   }
+//   setCodes(newCodes);
+//   setOtp(newCodes.join(""));
+//   setOtpError("");
+// };
+//   const handlesubmit = async () => {
+//     if (!otp) {
+//       setOtpError("Please enter your OTP");
+//       return;
+//     } else if (otp.length < 6) {
+//       setOtpError("6 Digit OTP required");
+//       return;
+//     }
+
+//     setLoading(true);
+//     Keyboard.dismiss();
+
+//     const response = await otp_verify_api(otp, token);
+
+//     if (response?.data && response?.status === 200) {
+//       ResponseHandler(response, setLoading, toast);
+//       const data = { name: name, phone, profilePicture };
+//       await AsyncStorage.removeItem("otpResendStartTime");
+//       await AsyncStorage.setItem("user", JSON.stringify(data));
+//       // console.log('datadata', data);
+
+//       await dispatch(loginUser({ user: data, isGuest: false, token }));
+
+//       navigation.reset({
+//         index: 0,
+//         routes: [{ name: "Main" }],
+//       });
+//     } else {
+//       if (response?.status == 400) {
+//         setOtpError(response?.data?.message)
+//       }
+//       setLoading(false);
+//     }
+//   };
+
+//   const startResendTimer = async () => {
+//     const now = Date.now();
+//     await AsyncStorage.setItem("otpResendStartTime", now.toString());
+//     setIsResendDisabled(true);
+//     setRemainingTime(OTP_RESEND_INTERVAL);
+//   };
+
+//   const checkRemainingTime = async () => {
+//     const storedStartTime = await AsyncStorage.getItem("otpResendStartTime");
+
+//     if (storedStartTime) {
+//       const elapsed = Math.floor((Date.now() - parseInt(storedStartTime)) / 1000);
+//       const remaining = OTP_RESEND_INTERVAL - elapsed;
+
+//       if (remaining > 0) {
+//         setRemainingTime(remaining);
+//         setIsResendDisabled(true);
+//       } else {
+//         setRemainingTime(0);
+//         setIsResendDisabled(false);
+//       }
+//     } else {
+//       setIsResendDisabled(false);
+//       setRemainingTime(0);
+//     }
+//   };
+
+//   useEffect(() => {
+//     const interval = setInterval(() => {
+//       checkRemainingTime();
+//     }, 1000);
+
+//     // Initial check on mount
+//     checkRemainingTime();
+//     startResendTimer();
+
+//     return () => clearInterval(interval);
+//   }, []);
+
+//   const handleOtpResend = async () => {
+//     setIsResendLoading(true);
+
+//     const data = {
+//       phone: phone,
+//       fcm_token: fcmToken,
+//       tokenType: Platform.OS === "ios" ? "ios" : "android",
+//     };
+
+//     try {
+//       const response = await login_api(data);
+//       ResponseHandler(response, setIsResendLoading, toast);
+// // console.log(response.data);
+
+//       if (response?.data && response?.status === 200) {
+//         setOtpError("");
+//         setOtpSentSms(response?.data?.message||"Resent OTP sent successfully.");
+//         await startResendTimer();
+//       } else {
+
+//       }
+//     } catch (error) {
+//       toast.show("Failed to resend OTP", { type: "danger" });
+//     } finally {
+//       setIsResendLoading(false);
+//     }
+//   };
+
+//   return (
+//     <SafeAreaView className="bg-[#F8F8FF] flex-1 px-4" edges={["bottom", "left", "right"]}>
+//       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+//         <KeyboardAvoidingView
+//           style={{ flex: 1 }}
+//           behavior={Platform.OS === "ios" ? "padding" : "padding"}
+//           keyboardVerticalOffset={40}
+//         >
+//           <ScrollView
+//             keyboardShouldPersistTaps="handled"
+//             contentContainerStyle={{
+//               flexGrow: 1, // ✅ Key for scroll + vertical center when needed
+//               justifyContent: 'center', // ✅ Vertical centering
+//             }}
+//             showsVerticalScrollIndicator={false}
+//           >
+//             <View className="gap-y-4 flex flex-col">
+//               <View>
+//                 <Text className="text-[28px] font-[500]">Verification Code</Text>
+//                 <View className="w-64">
+//                   <Text className="text-[14px]">
+//                     Enter the 6 digit code sent to your phone number.
+//                   </Text>
+//                 </View>
+//               </View>
+
+//               <Text className="text-[14px] mb-5">+91 {phone}</Text>
+//               <Text className="text-errorcolor">{otpError}</Text>
+
+//               <View className="mb-5">
+//                 <OTPinput
+//                   codes={codes}
+//                   refs={refs}
+//                   errorMessages={otpError}
+//                   onChangeCode={handleOtpChange}
+//                 />
+//               </View>
+
+//               <Text className="text-[14px]">{otpSentSms}</Text>
+
+//               <TouchableOpacity
+//                 disabled={loading}
+//                 onPress={handlesubmit}
+//                 className="bg-[#4D6C1F] p-3 rounded-md"
+//               >
+//                 {loading ? (
+//                   <ActivityIndicator color="white" size="small" />
+//                 ) : (
+//                   <Text className="text-white text-center font-[700] text-[13px]">
+//                     Continue
+//                   </Text>
+//                 )}
+//               </TouchableOpacity>
+
+//               <View>
+//                 <Text className="text-center text-[12px]">Didn’t get code yet?</Text>
+//               </View>
+
+//               <TouchableOpacity
+//                 onPress={handleOtpResend}
+//                 disabled={isResendDisabled || isResendLoading}
+//               >
+//                 <Text
+//                   className={`text-center font-[700] text-[15px] ${isResendDisabled ? "text-gray-400" : "text-[#4D6C1F]"
+//                     }`}
+//                 >
+//                   {isResendDisabled
+//                     ? `${remainingTime} sec`
+//                     : isResendLoading
+//                       ? "Sending..."
+//                       : "Resend OTP"}
+//                 </Text>
+//               </TouchableOpacity>
+//             </View>
+//           </ScrollView>
+//         </KeyboardAvoidingView>
+//       </TouchableWithoutFeedback>
+//     </SafeAreaView>
+//   );
+// }
+
+// export default OtpVerification;
+
+import { useNavigation, useRoute } from "@react-navigation/native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  TouchableWithoutFeedback,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { loginUser } from "../../../redux/Thunks/authThunks";
+import { useDispatch } from "react-redux";
+import { login_api, otp_verify_api } from "../../util/ApiCalles/AuthApi";
+import { useToast } from "react-native-toast-notifications";
+import { ResponseHandler } from "../../util/ResponseHandler";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import OTPinput from "../../Components/otp/CustomOtp";
+
+const OTP_RESEND_INTERVAL = 60;
+
+function OtpVerification() {
+  const route = useRoute();
+  const toast = useToast();
+  const navigation = useNavigation();
+  const dispatch = useDispatch();
+
+  const { phone, token, name, profilePicture, fcmToken, authType } = route.params;
+
+  const [otp, setOtp] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [otpSentSms, setOtpSentSms] = useState("OTP sent successfully");
+
+  const [loading, setLoading] = useState(false);
+  const [isResendLoading, setIsResendLoading] = useState(false);
+
+  const [isResendDisabled, setIsResendDisabled] = useState(true);
+  const [remainingTime, setRemainingTime] = useState(0);
+
+  // ✅ Direct element refs via array — no ref-of-refs confusion
+  const inputRefs = useRef([]);
+  const [codes, setCodes] = useState(Array(6).fill(""));
+
+  const handleOtpChange = (text, index) => {
+    const digits = text.replace(/[^0-9]/g, "");
+
+    // ✅ Functional update prevents stale closure during rapid autofill calls
+    setCodes((prev) => {
+      const newCodes = [...prev];
+
+      if (!digits) {
+        newCodes[index] = "";
+        setOtp(newCodes.join(""));
+        return newCodes;
+      }
+
+      digits.split("").forEach((digit, i) => {
+        const pos = index + i;
+        if (pos < 6) newCodes[pos] = digit;
+      });
+
+      setOtp(newCodes.join(""));
+      setOtpError("");
+
+      const nextIndex = index + digits.length;
+      if (nextIndex < 6) {
+        // ✅ Small timeout prevents focus stealing during autofill
+        setTimeout(() => {
+          inputRefs.current[nextIndex]?.focus();
+        }, 10);
+      }
+
+      return newCodes;
+    });
+  };
+
+  const handlesubmit = async () => {
+    if (!otp) {
+      setOtpError("Please enter your OTP");
+      return;
+    } else if (otp.length < 6) {
+      setOtpError("6 Digit OTP required");
+      return;
+    }
+
+    setLoading(true);
+    Keyboard.dismiss();
+
+    const response = await otp_verify_api(otp, token);
+
+    if (response?.data && response?.status === 200) {
+      ResponseHandler(response, setLoading, toast);
+      const data = { name: name, phone, profilePicture };
+      await AsyncStorage.removeItem("otpResendStartTime");
+      await AsyncStorage.setItem("user", JSON.stringify(data));
+
+      await dispatch(loginUser({ user: data, isGuest: false, token }));
+
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "Main" }],
+      });
+    } else {
+      if (response?.status == 400) {
+        setOtpError(response?.data?.message);
+      }
+      setLoading(false);
+    }
+  };
+
+  const startResendTimer = async () => {
+    const now = Date.now();
+    await AsyncStorage.setItem("otpResendStartTime", now.toString());
+    setIsResendDisabled(true);
+    setRemainingTime(OTP_RESEND_INTERVAL);
+  };
+
+  const checkRemainingTime = async () => {
+    const storedStartTime = await AsyncStorage.getItem("otpResendStartTime");
+
+    if (storedStartTime) {
+      const elapsed = Math.floor((Date.now() - parseInt(storedStartTime)) / 1000);
+      const remaining = OTP_RESEND_INTERVAL - elapsed;
+
+      if (remaining > 0) {
+        setRemainingTime(remaining);
+        setIsResendDisabled(true);
+      } else {
+        setRemainingTime(0);
+        setIsResendDisabled(false);
+      }
+    } else {
+      setIsResendDisabled(false);
+      setRemainingTime(0);
+    }
+  };
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      checkRemainingTime();
+    }, 1000);
+
+    checkRemainingTime();
+    startResendTimer();
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleOtpResend = async () => {
+    setIsResendLoading(true);
+
+    const data = {
+      phone: phone,
+      fcm_token: fcmToken,
+      tokenType: Platform.OS === "ios" ? "ios" : "android",
+    };
+
+    try {
+      const response = await login_api(data);
+      ResponseHandler(response, setIsResendLoading, toast);
+
+      if (response?.data && response?.status === 200) {
+        setOtpError("");
+        setOtpSentSms(response?.data?.message || "Resent OTP sent successfully.");
+        await startResendTimer();
+      }
+    } catch (error) {
+      toast.show("Failed to resend OTP", { type: "danger" });
+    } finally {
+      setIsResendLoading(false);
+    }
+  };
+
+  return (
+    <SafeAreaView className="bg-[#F8F8FF] flex-1 px-4" edges={["bottom", "left", "right"]}>
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : "padding"}
+          keyboardVerticalOffset={40}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              flexGrow: 1,
+              justifyContent: "center",
+            }}
+            showsVerticalScrollIndicator={false}
+          >
+            <View className="gap-y-4 flex flex-col">
+              <View>
+                <Text className="text-[28px] font-[500]">Verification Code</Text>
+                <View className="w-64">
+                  <Text className="text-[14px]">
+                    Enter the 6 digit code sent to your phone number.
+                  </Text>
+                </View>
+              </View>
+
+              <Text className="text-[14px] mb-5">+91 {phone}</Text>
+              <Text className="text-errorcolor">{otpError}</Text>
+
+              <View className="mb-5">
+                <OTPinput
+                  codes={codes}
+                  refs={inputRefs}
+                  errorMessages={otpError}
+                  onChangeCode={handleOtpChange}
+                />
+              </View>
+
+              <Text className="text-[14px]">{otpSentSms}</Text>
+
+              <TouchableOpacity
+                disabled={loading}
+                onPress={handlesubmit}
+                className="bg-[#4D6C1F] p-3 rounded-md"
+              >
+                {loading ? (
+                  <ActivityIndicator color="white" size="small" />
+                ) : (
+                  <Text className="text-white text-center font-[700] text-[13px]">
+                    Continue
+                  </Text>
+                )}
+              </TouchableOpacity>
+
+              <View>
+                <Text className="text-center text-[12px]">Didn't get code yet?</Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={handleOtpResend}
+                disabled={isResendDisabled || isResendLoading}
+              >
+                <Text
+                  className={`text-center font-[700] text-[15px] ${
+                    isResendDisabled ? "text-gray-400" : "text-[#4D6C1F]"
+                  }`}
+                >
+                  {isResendDisabled
+                    ? `${remainingTime} sec`
+                    : isResendLoading
+                    ? "Sending..."
+                    : "Resend OTP"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </TouchableWithoutFeedback>
+    </SafeAreaView>
+  );
+}
+
+export default OtpVerification;
